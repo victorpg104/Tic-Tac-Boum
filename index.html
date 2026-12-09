@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tic Tac Boum</title>
+<meta name="claude:search" content="Versión digital completa del juego de mesa Tic Tac Boum. Cada ronda sale una sílaba y un dado indica dónde debe ir en la palabra; los jugadores se pasan una bomba con tic tac que explota al azar. Gana quien acaba con menos cartas. Parecido a un juego de palabras de fiesta.">
+<style>
+:root{--bg:#fff3c4;--fg:#2a1a00;--card:#ffffff;--red:#d81e1e;--muted:#7a6a40;--ok:#1f8a3b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1405;--fg:#fff3c4;--card:#2b210b;--muted:#b9a566}}
+:root[data-theme="dark"]{--bg:#1b1405;--fg:#fff3c4;--card:#2b210b;--muted:#b9a566}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px;display:flex;justify-content:center}
+main{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px;text-align:center}
+[hidden]{display:none!important}
+h1{margin:6px 0;font-size:1.8rem}h1 span{color:var(--red)}
+h2{margin:0 0 8px;font-size:1.05rem}
+.card{background:var(--card);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;text-align:left}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+input,select{font-size:1rem;padding:8px;border-radius:8px;border:1px solid var(--muted);background:transparent;color:var(--fg);min-width:0}
+input[type=number]{width:70px}
+.pr input{flex:1}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:10px 18px;background:var(--muted);color:#fff;font-weight:700}
+button:disabled{opacity:.4}
+.x{padding:6px 11px;background:transparent;color:var(--red);font-size:1.1rem}
+.big{font-size:1.4rem;padding:18px;background:var(--red);box-shadow:0 6px 0 #8f1010;width:100%}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #8f1010}
+.small{font-size:.85rem;padding:6px 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chip{background:var(--card);border-radius:999px;padding:4px 10px;font-size:.85rem;border:2px solid transparent}
+.chip.on{border-color:var(--red);font-weight:700}
+.syl{font-size:min(22vw,100px);font-weight:900;color:var(--red);background:var(--card);border-radius:20px;padding:6px 10px;line-height:1.1}
+.die{font-weight:800;font-size:1.1rem}
+.die small{display:block;font-weight:500;color:var(--muted)}
+#bomb{font-size:min(30vw,130px);line-height:1;transition:transform .08s}
+#bomb.tick{transform:scale(1.1) rotate(-5deg)}#bomb.tack{transform:scale(1.1) rotate(5deg)}
+#who{font-size:1.5rem;font-weight:800;min-height:1.8em}
+body.boom{background:#ff3b1f;animation:shake .5s}
+@keyframes shake{0%,100%{transform:translate(0)}20%{transform:translate(-14px,8px)}40%{transform:translate(12px,-10px)}60%{transform:translate(-10px,-6px)}80%{transform:translate(8px,10px)}}
+details{background:var(--card);border-radius:16px;padding:12px 14px;text-align:left;font-size:.92rem}
+details p,details li{margin:6px 0}
+ol{padding-left:22px;text-align:left}
+.credit{font-size:.8rem;color:var(--muted)}
+
+.g{background:var(--card);border-radius:14px;padding:10px 12px;text-align:left;font-size:.9rem}
+.g summary{cursor:pointer;color:var(--muted);margin-top:4px}
+.g details{background:transparent;padding:0;font-size:.85rem}
+#cfg input{flex:1;min-width:0;max-width:230px}
+#cfg p{margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<div id="setup">
+  <h1>TIC TAC <span>BOUM</span></h1>
+  <div class="card"><h2>Jugadores (2 a 12)</h2><div id="plist"></div><button id="addp" class="small">+ Añadir jugador</button></div>
+  <div class="card" style="margin-top:14px">
+    <h2>Ajustes</h2>
+    <div class="row"><span>Rondas</span><input id="rounds" type="number" min="1" max="40" value="13"></div>
+    <div class="row"><span>Bomba: mínimo (s)</span><input id="min" type="number" min="5" max="300" value="20"></div>
+    <div class="row"><span>Bomba: máximo (s)</span><input id="max" type="number" min="5" max="300" value="90"></div>
+    <div class="row"><span>Sílabas</span><select id="mode"><option value="es">Español (de la app)</option><option value="fr">Français (de la app)</option><option value="cards">Mis cartas físicas</option></select></div>
+    <label class="row"><span>Sonido</span><input id="snd" type="checkbox" checked></label>
+  </div>
+  <button id="startg" class="big" style="margin-top:14px">EMPEZAR PARTIDA</button>
+  <details style="margin-top:14px"><summary><b>Reglas</b></summary>
+    <p>En cada ronda hay una sílaba (carta) y un dado:</p>
+    <ul><li><b>TIC</b>: la sílaba va al principio de la palabra.</li><li><b>TAC</b>: va al final.</li><li><b>BOUM</b>: puede ir en cualquier parte.</li></ul>
+    <p>Quien tiene la bomba dice una palabra válida y pulsa pasar para dársela al siguiente. Cuenta la pronunciación, no la ortografía.</p>
+    <p>Prohibido: nombres propios, repetir palabras de la ronda y variantes (plurales, femeninos o formas del mismo verbo) de palabras ya dichas. Si alguien se salta una regla, los demás lo avisan y se queda la bomba hasta decir una palabra buena. Si nadie lo avisa, no hay castigo.</p>
+    <p>Al explotar, quien tiene la bomba se queda la carta de la ronda. Gana quien tenga menos cartas al terminar todas las rondas (por defecto 13).</p>
+  </details>
+  <button id="hbtn" class="small" style="margin-top:14px">📜 Historial y estadísticas</button>
+  <div id="sst" class="credit" style="margin-top:6px"></div>
+  <div class="credit" style="margin-top:14px">creado por victorpg</div>
+</div>
+
+<div id="game" hidden>
+  <div class="row"><b id="rinfo"></b><button id="quit" class="small">Salir</button></div>
+  <div id="board" class="chips"></div>
+  <div class="syl" id="syl">?</div>
+  <div class="die" id="die"></div>
+  <div id="bomb">💣</div>
+  <div id="who"></div>
+  <button id="act" class="big"></button>
+</div>
+
+<div id="end" hidden>
+  <h1>🏆 Resultado</h1>
+  <div class="card"><h2 id="win"></h2><ol id="rank"></ol></div>
+  <button id="again" class="big">JUGAR OTRA VEZ</button>
+</div>
+<div id="hist" hidden>
+  <div class="row"><b style="font-size:1.3rem">📜 Historial</b><button id="hback" class="small">Volver</button></div>
+  <div class="row" style="margin-top:8px"><span id="hst" class="credit"></span><button id="syncb" class="small">Sincronizar</button></div>
+  <div class="card" style="margin-top:12px"><h2>Ranking de jugadores</h2><div id="stats"></div></div>
+  <div id="glist" style="display:flex;flex-direction:column;gap:8px;margin-top:12px"></div>
+  <div class="row" style="margin-top:12px"><button id="exp" class="small">Exportar</button><button id="imp" class="small">Importar</button><button id="clr" class="small">Borrar todo</button></div>
+  <input type="file" id="file" accept=".json" hidden>
+  <details id="cfg" style="margin-top:12px"><summary><b>⚙ Guardar en GitHub</b></summary>
+    <p class="credit">Crea un token fine-grained solo para este repositorio con el permiso “Contents: Read and write”. Se guarda únicamente en este navegador.</p>
+    <label class="row"><span>Usuario</span><input id="c_o"></label>
+    <label class="row"><span>Repositorio</span><input id="c_r"></label>
+    <label class="row"><span>Rama</span><input id="c_b"></label>
+    <label class="row"><span>Archivo</span><input id="c_p"></label>
+    <label class="row"><span>Token</span><input id="c_t" type="password" autocomplete="off"></label>
+    <div class="row" style="margin-top:8px"><button id="c_save" class="small">Guardar y sincronizar</button><button id="c_forget" class="small">Quitar token</button></div>
+  </details>
+  <div id="hmsg" class="credit" style="margin-top:8px"></div>
+</div>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var SYL={
+es:"ba be bi bo bu ca co cu da de di do fa fe fi la le li lo lu ma me mi mo mu na ne ni no pa pe pi po pu ra re ri ro sa se si so su ta te ti to tu ar er or al el ol an en on in un tra pre pro per com con des tri cha chi ver par gen ción men dor ble pla gri cos tar mar rra llo ño que gue".split(" "),
+fr:"ant pen tou mon cha pou lan ger ble tri gra pro mar ver tion eur ou eau ain oi on ette age ent ard ire ber car pri cou dan fan gar lon por ron sou ten vin tra sur ment".split(" ")};
+var DIE=[["TIC","al principio de la palabra"],["TAC","al final de la palabra"],["BOUM","en cualquier parte"]];
+var players=["Jugador 1","Jugador 2"],cards=[],cur=0,round=0,total=13,deck=[],state='ready',mode='es';
+var ctx=null,timer=null,start=0,end=0,n=0,lock=null;
+
+var rec=null,game=null,dbOk=false;
+var DB={db:null,
+open:function(){return new Promise(function(res,rej){if(!window.indexedDB){rej();return}var r=indexedDB.open('tictacboum',1);r.onupgradeneeded=function(){var d=r.result;d.createObjectStore('games',{keyPath:'id',autoIncrement:true});d.createObjectStore('meta')};r.onsuccess=function(){DB.db=r.result;res()};r.onerror=function(){rej(r.error)}})},
+tx:function(st,mode,fn){return new Promise(function(res,rej){var t=DB.db.transaction(st,mode),rq=fn(t.objectStore(st));t.oncomplete=function(){res(rq&&rq.result)};t.onerror=t.onabort=function(){rej(t.error)}})},
+add:function(g){return DB.tx('games','readwrite',function(s){return s.add(g)})},
+all:function(){return DB.tx('games','readonly',function(s){return s.getAll()})},
+del:function(id){return DB.tx('games','readwrite',function(s){return s.delete(id)})},
+clear:function(){return DB.tx('games','readwrite',function(s){return s.clear()})},
+getMeta:function(k){return DB.tx('meta','readonly',function(s){return s.get(k)})},
+setMeta:function(k,v){return DB.tx('meta','readwrite',function(s){return s.put(v,k)})}};
+
+var CFG=loadCfg(),syncing=false;
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function loadCfg(){var c={};try{c=JSON.parse(localStorage.getItem('ttb_cfg')||'{}')}catch(e){}
+  var m=location.hostname.match(/^(.+)\.github\.io$/);
+  if(m&&!c.owner){var seg=location.pathname.split('/')[1]||'';c.owner=m[1];c.repo=(seg&&seg.indexOf('.')<0)?seg:location.hostname}
+  c.branch=c.branch||'main';c.path=c.path||'data/partidas.json';return c}
+function saveCfg(){try{localStorage.setItem('ttb_cfg',JSON.stringify(CFG))}catch(e){}}
+function cfgOk(){return !!(CFG.token&&CFG.owner&&CFG.repo)}
+function clean(g){var c={};for(var k in g)if(k!=='pending'&&k!=='id')c[k]=g[k];return c}
+function merge(a,b){var m={},o=[];a.concat(b).forEach(function(g){if(g.gid&&!m[g.gid]){m[g.gid]=1;o.push(g)}});return o}
+function replaceLocal(list){return DB.tx('games','readwrite',function(s){s.clear();list.forEach(function(g){var c={};for(var k in g)if(k!=='id')c[k]=g[k];s.add(c)})})}
+function ghErr(r){var m=r.status===401?'Token no válido o caducado':(r.status===403||r.status===404)?'Sin permiso o repositorio no encontrado':'GitHub '+r.status;var e=new Error(m);e.status=r.status;return e}
+function api(method,body){
+  var u='https://api.github.com/repos/'+CFG.owner+'/'+CFG.repo+'/contents/'+CFG.path.split('/').map(encodeURIComponent).join('/')+(method==='GET'?'?ref='+encodeURIComponent(CFG.branch)+'&t='+Date.now():'');
+  return fetch(u,{method:method,headers:{'Authorization':'Bearer '+CFG.token,'Accept':'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});
+}
+function readRemote(){
+  return api('GET').then(function(r){
+    if(r.status===404)return {games:[],sha:null};
+    if(!r.ok)throw ghErr(r);
+    return r.json().then(function(j){var o=JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\s/g,''))))||'{}');return {games:o.games||[],sha:j.sha}});
+  });
+}
+function writeRemote(games,sha,msg){
+  var b={message:msg,branch:CFG.branch,content:btoa(unescape(encodeURIComponent(JSON.stringify({version:1,games:games},null,1))))};
+  if(sha)b.sha=sha;
+  return api('PUT',b).then(function(r){if(!r.ok)throw ghErr(r)});
+}
+function mutate(fn,msg,tries){
+  return readRemote().then(function(r){
+    var ng=fn(r.games);
+    return writeRemote(ng,r.sha,msg).then(function(){return ng},function(e){if((e.status===409||e.status===422)&&!tries)return mutate(fn,msg,1);throw e});
+  });
+}
+function readPublic(){return fetch(CFG.path+'?t='+Date.now()).then(function(r){return r.ok?r.json():{}}).then(function(o){return o.games||[]}).catch(function(){return []})}
+function setSt(t){$('sst').textContent=t;$('hst').textContent=t}
+function sync(){
+  if(!dbOk||syncing)return Promise.resolve();
+  syncing=true;setSt('⏳ Sincronizando…');
+  var pend=[];
+  return DB.all().then(function(loc){
+    loc.forEach(function(g){if(!g.gid){g.gid=uid();g.pending=true}});
+    pend=loc.filter(function(g){return g.pending});
+    if(cfgOk()){
+      var job=pend.length?mutate(function(R){return merge(R,pend.map(clean))},'Tic Tac Boum: '+pend.length+' partida(s)'):readRemote().then(function(r){return r.games});
+      return job.then(function(all){return replaceLocal(all).then(function(){setSt('☁ Guardado en GitHub · '+all.length+' partidas')})});
+    }
+    return readPublic().then(function(R){return replaceLocal(merge(R,loc)).then(function(){setSt('💾 Solo en este navegador'+(pend.length?' · '+pend.length+' sin subir':'')+'. Configura GitHub en el Historial para guardar en el repositorio.')})});
+  }).catch(function(e){setSt('⚠ '+((e&&e.message)||'Error')+(pend.length?' · '+pend.length+' partida(s) sin subir (se reintentará)':''))}).then(function(){syncing=false});
+}
+function delGames(keep){
+  if(!dbOk)return Promise.resolve();
+  return DB.all().then(function(loc){
+    var pend=loc.filter(function(g){return g.pending});
+    if(cfgOk())return mutate(function(R){return merge(R,pend.map(clean)).filter(keep)},'Tic Tac Boum: borrar').then(replaceLocal);
+    if(loc.some(function(g){return !g.pending&&!keep(g)}))throw new Error('Para borrar partidas guardadas en el repositorio configura el token');
+    return replaceLocal(loc.filter(keep));
+  }).catch(function(e){$('hmsg').textContent='⚠ '+e.message});
+}
+function fillCfg(){$('c_o').value=CFG.owner||'';$('c_r').value=CFG.repo||'';$('c_b').value=CFG.branch;$('c_p').value=CFG.path;$('c_t').placeholder=CFG.token?'(token guardado)':'github_pat_…'}
+$('c_save').addEventListener('click',function(){CFG.owner=$('c_o').value.trim();CFG.repo=$('c_r').value.trim();CFG.branch=$('c_b').value.trim()||'main';CFG.path=$('c_p').value.trim()||'data/partidas.json';var t=$('c_t').value.trim();if(t)CFG.token=t;$('c_t').value='';saveCfg();fillCfg();sync().then(renderHist)});
+$('c_forget').addEventListener('click',function(){delete CFG.token;saveCfg();fillCfg();sync().then(renderHist)});
+$('syncb').addEventListener('click',function(){sync().then(renderHist)});
+
+function saveGame(status){
+  if(!game||!dbOk)return;
+  var g=game;game=null;
+  if(!g.rounds.length)return;
+  var min=Math.min.apply(null,cards);
+  g.status=status;g.ended=Date.now();g.cards=cards.slice();
+  g.winners=status==='completa'?g.players.filter(function(p,i){return cards[i]===min}):[];
+  g.gid=uid();g.pending=true;DB.add(g).then(function(){return sync()}).catch(function(){});
+}
+function renderHist(){
+  if(!dbOk){$('hmsg').textContent='Este navegador no permite guardar partidas.';return}
+  DB.all().then(function(gs){
+    gs.sort(function(a,b){return b.started-a.started});
+    var st={};
+    gs.forEach(function(g){if(g.status!=='completa')return;g.players.forEach(function(p,i){var k=p.toLowerCase(),s=st[k]||(st[k]={n:p,g:0,w:0,c:0});s.g++;s.c+=g.cards[i];if(g.winners.indexOf(p)>-1)s.w++})});
+    var arr=Object.keys(st).map(function(k){return st[k]}).sort(function(a,b){return b.w-a.w||a.c/a.g-b.c/b.g});
+    $('stats').innerHTML=arr.length?arr.map(function(s){return '<div class="row"><span>'+esc(s.n)+'</span><span>🏆 '+s.w+'/'+s.g+' · '+(s.c/s.g).toFixed(1)+' cartas/partida</span></div>'}).join(''):'<span class="credit">Aún no hay partidas completas.</span>';
+    $('glist').innerHTML=gs.map(function(g){
+      var dt=new Date(g.started).toLocaleString('es-ES',{dateStyle:'medium',timeStyle:'short'});
+      return '<div class="g"><div class="row"><b>'+dt+'</b><span class="credit">'+g.status+(g.pending?' · ⏳ sin subir':'')+'</span></div>'
+        +g.players.map(function(p,i){return esc(p)+' 🃏'+g.cards[i]}).join(' · ')
+        +(g.status==='completa'?'<br>🏆 '+g.winners.map(esc).join(', '):'')
+        +'<details><summary>'+g.rounds.length+' rondas</summary>'+g.rounds.map(function(r){return '<div>R'+r.r+' · '+(r.syl||'carta')+' · '+r.die+' · 💥 '+esc(r.loser)+' ('+r.secs+' s)</div>'}).join('')+'</details>'
+        +'<div class="row"><span></span><button class="small x" data-d="'+(g.gid||'')+'">🗑 Borrar</button></div></div>';
+    }).join('');
+  }).catch(function(){$('hmsg').textContent='Error leyendo la base de datos.'});
+}
+function twice(b,fn){if(b.getAttribute('data-c')){fn()}else{var t=b.textContent;b.setAttribute('data-c','1');b.textContent='¿Seguro?';setTimeout(function(){b.removeAttribute('data-c');b.textContent=t},3000)}}
+$('hbtn').addEventListener('click',function(){$('hmsg').textContent='';show('hist');renderHist();sync().then(renderHist)});
+$('hback').addEventListener('click',function(){show('setup')});
+$('glist').addEventListener('click',function(e){var id=e.target.getAttribute('data-d');if(id)twice(e.target,function(){delGames(function(g){return g.gid!==id}).then(renderHist)})});
+$('clr').addEventListener('click',function(e){var b=e.target;twice(b,function(){delGames(function(){return false}).then(function(){b.textContent='Borrar todo';renderHist()})})});
+$('exp').addEventListener('click',function(){if(!dbOk)return;DB.all().then(function(gs){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(gs,null,1)],{type:'application/json'}));a.download='tictacboum-partidas.json';a.click()})});
+$('imp').addEventListener('click',function(){$('file').click()});
+$('file').addEventListener('change',function(){
+  var f=this.files[0],inp=this;if(!f||!dbOk)return;
+  var r=new FileReader();
+  r.onload=function(){try{var a=JSON.parse(r.result);if(!Array.isArray(a))throw 0;
+    DB.all().then(function(loc){var have={};loc.forEach(function(g){have[g.gid]=1});var add=a.filter(function(g){g.gid=g.gid||uid();return !have[g.gid]}).map(function(g){var c=clean(g);c.pending=true;return c});
+      return DB.tx('games','readwrite',function(s){add.forEach(function(c){s.add(c)})}).then(function(){$('hmsg').textContent='Importadas '+add.length+' partidas.';return sync()})}).then(renderHist);
+  }catch(e){$('hmsg').textContent='Archivo no válido.'}inp.value=''};
+  r.readAsText(f);
+});
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+function nm(i){return players[i].trim()||('Jugador '+(i+1))}
+function show(id){['setup','game','end','hist'].forEach(function(x){$(x).hidden=x!==id})}
+
+function renderP(){
+  var h='';players.forEach(function(p,i){h+='<div class="row pr" style="margin-bottom:6px"><input data-i="'+i+'" value="'+esc(p)+'" maxlength="14">'+(players.length>2?'<button class="x" data-r="'+i+'">✕</button>':'')+'</div>'});
+  $('plist').innerHTML=h;$('addp').disabled=players.length>=12;
+}
+$('plist').addEventListener('input',function(e){var i=e.target.getAttribute('data-i');if(i!==null)players[+i]=e.target.value});
+$('plist').addEventListener('click',function(e){var r=e.target.getAttribute('data-r');if(r!==null){players.splice(+r,1);renderP()}});
+$('addp').addEventListener('click',function(){if(players.length<12){players.push('Jugador '+(players.length+1));renderP()}});
+
+function audio(){if(!ctx){try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ctx&&ctx.state==='suspended')ctx.resume()}
+function beep(f){
+  if(!ctx||!$('snd').checked)return;
+  var o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+  o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0.25,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.08);
+  o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.09);
+}
+function boomSound(){
+  if(!ctx||!$('snd').checked)return;
+  var t=ctx.currentTime,len=ctx.sampleRate*1.5,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5);
+  var s=ctx.createBufferSource(),f=ctx.createBiquadFilter();
+  s.buffer=buf;f.type='lowpass';f.frequency.setValueAtTime(3000,t);f.frequency.exponentialRampToValueAtTime(200,t+1.2);
+  s.connect(f);f.connect(ctx.destination);s.start(t);
+  var o=ctx.createOscillator(),og=ctx.createGain();
+  o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(30,t+0.8);
+  og.gain.setValueAtTime(0.9,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.9);
+  o.connect(og);og.connect(ctx.destination);o.start(t);o.stop(t+1);
+}
+
+function board(){
+  var h='';players.forEach(function(p,i){h+='<span class="chip'+(i===cur&&state==='run'?' on':'')+'">'+esc(nm(i))+' 🃏'+cards[i]+'</span>'});
+  $('board').innerHTML=h;
+}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+
+function newRound(){
+  round++;state='ready';
+  $('rinfo').textContent='Ronda '+round+' de '+total;
+  $('syl').textContent=mode==='cards'?'🃏':deck.pop();
+  var d=DIE[Math.floor(Math.random()*3)];
+  rec={r:round,syl:mode==='cards'?null:$('syl').textContent,die:d[0],starter:nm(cur),loser:null,secs:null};
+  $('die').innerHTML='🎲 '+d[0]+'<small>'+(mode==='cards'?'Saca una carta del mazo. ':'')+'Sílaba '+d[1]+'</small>';
+  $('bomb').textContent='💣';$('bomb').className='';
+  $('who').textContent='Empieza '+nm(cur);
+  $('act').textContent='ACTIVAR BOMBA';
+  board();
+}
+function loop(){
+  var now=Date.now();
+  if(now>=end){explode();return}
+  var p=(now-start)/(end-start);n++;
+  var tic=n%2===1;beep(tic?1000:700);$('bomb').className=tic?'tick':'tack';
+  timer=setTimeout(loop,Math.max(120,900*Math.pow(1-p,1.3)+120));
+}
+function explode(){
+  state='boom';cards[cur]++;
+  rec.loser=nm(cur);rec.secs=Math.round((Date.now()-start)/1000);if(game)game.rounds.push(rec);
+  $('bomb').className='';$('bomb').textContent='💥';
+  document.body.classList.add('boom');setTimeout(function(){document.body.classList.remove('boom')},700);
+  $('who').textContent='¡BOUM! '+nm(cur)+' se queda la carta';
+  $('act').textContent=round>=total?'VER RESULTADO':'SIGUIENTE RONDA';
+  boomSound();
+  try{if(navigator.vibrate)navigator.vibrate([300,100,500])}catch(e){}
+  try{if(lock){lock.release();lock=null}}catch(e){}
+  board();
+}
+function finish(){
+  saveGame('completa');
+  var order=players.map(function(p,i){return i}).sort(function(a,b){return cards[a]-cards[b]});
+  var best=cards[order[0]],ws=order.filter(function(i){return cards[i]===best}).map(nm);
+  $('win').textContent=(ws.length>1?'Ganan: ':'Gana: ')+ws.join(', ')+' 🎉';
+  $('rank').innerHTML=order.map(function(i){return '<li>'+esc(nm(i))+' — '+cards[i]+(cards[i]===1?' carta':' cartas')+'</li>'}).join('');
+  show('end');
+}
+$('act').addEventListener('click',function(){
+  audio();
+  if(state==='ready'){
+    var a=Math.max(5,parseInt($('min').value)||20),b=Math.max(a,parseInt($('max').value)||90);
+    $('min').value=a;$('max').value=b;
+    start=Date.now();end=start+(a+Math.random()*(b-a))*1000;n=0;state='run';
+    $('act').textContent='¡DICHO! PASAR →';
+    try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){lock=l}).catch(function(){})}catch(e){}
+    $('who').textContent='💣 '+nm(cur);board();loop();
+  }else if(state==='run'){
+    cur=(cur+1)%players.length;beep(1400);$('who').textContent='💣 '+nm(cur);board();
+  }else if(state==='boom'){
+    if(round>=total){finish()}else{cur=(cur+1)%players.length;newRound()}
+  }
+});
+$('startg').addEventListener('click',function(){
+  audio();
+  mode=$('mode').value;
+  var len=mode==='cards'?99:SYL[mode].length;
+  total=Math.min(Math.max(1,parseInt($('rounds').value)||13),len);
+  $('rounds').value=total;
+  deck=mode==='cards'?[]:shuffle(SYL[mode].slice());
+  cards=players.map(function(){return 0});cur=0;round=0;
+  game={started:Date.now(),mode:mode,totalRounds:total,min:+$('min').value,max:+$('max').value,players:players.map(function(p,i){return nm(i)}),rounds:[]};
+  if(dbOk)DB.setMeta('players',game.players).catch(function(){});
+  show('game');newRound();
+});
+function stop(){clearTimeout(timer);state='ready';try{if(lock){lock.release();lock=null}}catch(e){}}
+$('quit').addEventListener('click',function(){saveGame('abandonada');stop();show('setup')});
+$('again').addEventListener('click',function(){stop();show('setup')});
+renderP();
+fillCfg();
+DB.open().then(function(){dbOk=true;return DB.getMeta('players')}).then(function(p){if(p&&p.length>=2){players=p.slice();renderP()}return sync()}).catch(function(){$('hbtn').textContent='⚠ Sin guardado: el navegador no permite base de datos'});
+})();
+</script>
+</body>
+</html>
