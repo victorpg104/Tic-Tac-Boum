@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tic Tac Boum</title>
+<meta name="claude:search" content="Versión digital completa del juego de mesa Tic Tac Boum. Cada ronda sale una sílaba y un dado indica dónde debe ir en la palabra; los jugadores se pasan una bomba con tic tac que explota al azar. Gana quien acaba con menos cartas. Parecido a un juego de palabras de fiesta.">
+<style>
+:root{--bg:#fff3c4;--fg:#2a1a00;--card:#ffffff;--red:#d81e1e;--muted:#7a6a40;--ok:#1f8a3b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1405;--fg:#fff3c4;--card:#2b210b;--muted:#b9a566}}
+:root[data-theme="dark"]{--bg:#1b1405;--fg:#fff3c4;--card:#2b210b;--muted:#b9a566}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:14px;display:flex;justify-content:center}
+main{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px;text-align:center}
+[hidden]{display:none!important}
+h1{margin:6px 0;font-size:1.8rem}h1 span{color:var(--red)}
+h2{margin:0 0 8px;font-size:1.05rem}
+.card{background:var(--card);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;text-align:left}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+input,select{font-size:1rem;padding:8px;border-radius:8px;border:1px solid var(--muted);background:transparent;color:var(--fg);min-width:0}
+input[type=number]{width:70px}
+.pr input{flex:1}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:10px 18px;background:var(--muted);color:#fff;font-weight:700}
+button:disabled{opacity:.4}
+.x{padding:6px 11px;background:transparent;color:var(--red);font-size:1.1rem}
+.big{font-size:1.4rem;padding:18px;background:var(--red);box-shadow:0 6px 0 #8f1010;width:100%}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #8f1010}
+.small{font-size:.85rem;padding:6px 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chip{background:var(--card);border-radius:999px;padding:4px 10px;font-size:.85rem;border:2px solid transparent}
+.chip.on{border-color:var(--red);font-weight:700}
+.syl{font-size:min(22vw,100px);font-weight:900;color:var(--red);background:var(--card);border-radius:20px;padding:6px 10px;line-height:1.1}
+.die{font-weight:800;font-size:1.1rem}
+.die small{display:block;font-weight:500;color:var(--muted)}
+#bomb{font-size:min(30vw,130px);line-height:1;transition:transform .08s}
+#bomb.tick{transform:scale(1.1) rotate(-5deg)}#bomb.tack{transform:scale(1.1) rotate(5deg)}
+#who{font-size:1.5rem;font-weight:800;min-height:1.8em}
+body.boom{background:#ff3b1f;animation:shake .5s}
+@keyframes shake{0%,100%{transform:translate(0)}20%{transform:translate(-14px,8px)}40%{transform:translate(12px,-10px)}60%{transform:translate(-10px,-6px)}80%{transform:translate(8px,10px)}}
+details{background:var(--card);border-radius:16px;padding:12px 14px;text-align:left;font-size:.92rem}
+details p,details li{margin:6px 0}
+ol{padding-left:22px;text-align:left}
+.credit{font-size:.8rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<div id="setup">
+  <h1>TIC TAC <span>BOUM</span></h1>
+  <div class="card"><h2>Jugadores (2 a 12)</h2><div id="plist"></div><button id="addp" class="small">+ Añadir jugador</button></div>
+  <div class="card" style="margin-top:14px">
+    <h2>Ajustes</h2>
+    <div class="row"><span>Rondas</span><input id="rounds" type="number" min="1" max="40" value="13"></div>
+    <div class="row"><span>Bomba: mínimo (s)</span><input id="min" type="number" min="5" max="300" value="20"></div>
+    <div class="row"><span>Bomba: máximo (s)</span><input id="max" type="number" min="5" max="300" value="90"></div>
+    <div class="row"><span>Sílabas</span><select id="mode"><option value="es">Español (de la app)</option><option value="fr">Français (de la app)</option><option value="cards">Mis cartas físicas</option></select></div>
+    <label class="row"><span>Sonido</span><input id="snd" type="checkbox" checked></label>
+  </div>
+  <button id="startg" class="big" style="margin-top:14px">EMPEZAR PARTIDA</button>
+  <details style="margin-top:14px"><summary><b>Reglas</b></summary>
+    <p>En cada ronda hay una sílaba (carta) y un dado:</p>
+    <ul><li><b>TIC</b>: la sílaba va al principio de la palabra.</li><li><b>TAC</b>: va al final.</li><li><b>BOUM</b>: puede ir en cualquier parte.</li></ul>
+    <p>Quien tiene la bomba dice una palabra válida y pulsa pasar para dársela al siguiente. Cuenta la pronunciación, no la ortografía.</p>
+    <p>Prohibido: nombres propios, repetir palabras de la ronda y variantes (plurales, femeninos o formas del mismo verbo) de palabras ya dichas. Si alguien se salta una regla, los demás lo avisan y se queda la bomba hasta decir una palabra buena. Si nadie lo avisa, no hay castigo.</p>
+    <p>Al explotar, quien tiene la bomba se queda la carta de la ronda. Gana quien tenga menos cartas al terminar todas las rondas (por defecto 13).</p>
+  </details>
+  <div class="credit" style="margin-top:14px">creado por victorpg</div>
+</div>
+
+<div id="game" hidden>
+  <div class="row"><b id="rinfo"></b><button id="quit" class="small">Salir</button></div>
+  <div id="board" class="chips"></div>
+  <div class="syl" id="syl">?</div>
+  <div class="die" id="die"></div>
+  <div id="bomb">💣</div>
+  <div id="who"></div>
+  <button id="act" class="big"></button>
+</div>
+
+<div id="end" hidden>
+  <h1>🏆 Resultado</h1>
+  <div class="card"><h2 id="win"></h2><ol id="rank"></ol></div>
+  <button id="again" class="big">JUGAR OTRA VEZ</button>
+</div>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var SYL={
+es:"ba be bi bo bu ca co cu da de di do fa fe fi la le li lo lu ma me mi mo mu na ne ni no pa pe pi po pu ra re ri ro sa se si so su ta te ti to tu ar er or al el ol an en on in un tra pre pro per com con des tri cha chi ver par gen ción men dor ble pla gri cos tar mar rra llo ño que gue".split(" "),
+fr:"ant pen tou mon cha pou lan ger ble tri gra pro mar ver tion eur ou eau ain oi on ette age ent ard ire ber car pri cou dan fan gar lon por ron sou ten vin tra sur ment".split(" ")};
+var DIE=[["TIC","al principio de la palabra"],["TAC","al final de la palabra"],["BOUM","en cualquier parte"]];
+var players=["Jugador 1","Jugador 2"],cards=[],cur=0,round=0,total=13,deck=[],state='ready',mode='es';
+var ctx=null,timer=null,start=0,end=0,n=0,lock=null;
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+function nm(i){return players[i].trim()||('Jugador '+(i+1))}
+function show(id){['setup','game','end'].forEach(function(x){$(x).hidden=x!==id})}
+
+function renderP(){
+  var h='';players.forEach(function(p,i){h+='<div class="row pr" style="margin-bottom:6px"><input data-i="'+i+'" value="'+esc(p)+'" maxlength="14">'+(players.length>2?'<button class="x" data-r="'+i+'">✕</button>':'')+'</div>'});
+  $('plist').innerHTML=h;$('addp').disabled=players.length>=12;
+}
+$('plist').addEventListener('input',function(e){var i=e.target.getAttribute('data-i');if(i!==null)players[+i]=e.target.value});
+$('plist').addEventListener('click',function(e){var r=e.target.getAttribute('data-r');if(r!==null){players.splice(+r,1);renderP()}});
+$('addp').addEventListener('click',function(){if(players.length<12){players.push('Jugador '+(players.length+1));renderP()}});
+
+function audio(){if(!ctx){try{ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ctx&&ctx.state==='suspended')ctx.resume()}
+function beep(f){
+  if(!ctx||!$('snd').checked)return;
+  var o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+  o.type='square';o.frequency.value=f;g.gain.setValueAtTime(0.25,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.08);
+  o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+0.09);
+}
+function boomSound(){
+  if(!ctx||!$('snd').checked)return;
+  var t=ctx.currentTime,len=ctx.sampleRate*1.5,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.5);
+  var s=ctx.createBufferSource(),f=ctx.createBiquadFilter();
+  s.buffer=buf;f.type='lowpass';f.frequency.setValueAtTime(3000,t);f.frequency.exponentialRampToValueAtTime(200,t+1.2);
+  s.connect(f);f.connect(ctx.destination);s.start(t);
+  var o=ctx.createOscillator(),og=ctx.createGain();
+  o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(30,t+0.8);
+  og.gain.setValueAtTime(0.9,t);og.gain.exponentialRampToValueAtTime(0.001,t+0.9);
+  o.connect(og);og.connect(ctx.destination);o.start(t);o.stop(t+1);
+}
+
+function board(){
+  var h='';players.forEach(function(p,i){h+='<span class="chip'+(i===cur&&state==='run'?' on':'')+'">'+esc(nm(i))+' 🃏'+cards[i]+'</span>'});
+  $('board').innerHTML=h;
+}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+
+function newRound(){
+  round++;state='ready';
+  $('rinfo').textContent='Ronda '+round+' de '+total;
+  $('syl').textContent=mode==='cards'?'🃏':deck.pop();
+  var d=DIE[Math.floor(Math.random()*3)];
+  $('die').innerHTML='🎲 '+d[0]+'<small>'+(mode==='cards'?'Saca una carta del mazo. ':'')+'Sílaba '+d[1]+'</small>';
+  $('bomb').textContent='💣';$('bomb').className='';
+  $('who').textContent='Empieza '+nm(cur);
+  $('act').textContent='ACTIVAR BOMBA';
+  board();
+}
+function loop(){
+  var now=Date.now();
+  if(now>=end){explode();return}
+  var p=(now-start)/(end-start);n++;
+  var tic=n%2===1;beep(tic?1000:700);$('bomb').className=tic?'tick':'tack';
+  timer=setTimeout(loop,Math.max(120,900*Math.pow(1-p,1.3)+120));
+}
+function explode(){
+  state='boom';cards[cur]++;
+  $('bomb').className='';$('bomb').textContent='💥';
+  document.body.classList.add('boom');setTimeout(function(){document.body.classList.remove('boom')},700);
+  $('who').textContent='¡BOUM! '+nm(cur)+' se queda la carta';
+  $('act').textContent=round>=total?'VER RESULTADO':'SIGUIENTE RONDA';
+  boomSound();
+  try{if(navigator.vibrate)navigator.vibrate([300,100,500])}catch(e){}
+  try{if(lock){lock.release();lock=null}}catch(e){}
+  board();
+}
+function finish(){
+  var order=players.map(function(p,i){return i}).sort(function(a,b){return cards[a]-cards[b]});
+  var best=cards[order[0]],ws=order.filter(function(i){return cards[i]===best}).map(nm);
+  $('win').textContent=(ws.length>1?'Ganan: ':'Gana: ')+ws.join(', ')+' 🎉';
+  $('rank').innerHTML=order.map(function(i){return '<li>'+esc(nm(i))+' — '+cards[i]+(cards[i]===1?' carta':' cartas')+'</li>'}).join('');
+  show('end');
+}
+$('act').addEventListener('click',function(){
+  audio();
+  if(state==='ready'){
+    var a=Math.max(5,parseInt($('min').value)||20),b=Math.max(a,parseInt($('max').value)||90);
+    $('min').value=a;$('max').value=b;
+    start=Date.now();end=start+(a+Math.random()*(b-a))*1000;n=0;state='run';
+    $('act').textContent='¡DICHO! PASAR →';
+    try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){lock=l}).catch(function(){})}catch(e){}
+    $('who').textContent='💣 '+nm(cur);board();loop();
+  }else if(state==='run'){
+    cur=(cur+1)%players.length;beep(1400);$('who').textContent='💣 '+nm(cur);board();
+  }else if(state==='boom'){
+    if(round>=total){finish()}else{cur=(cur+1)%players.length;newRound()}
+  }
+});
+$('startg').addEventListener('click',function(){
+  audio();
+  mode=$('mode').value;
+  var len=mode==='cards'?99:SYL[mode].length;
+  total=Math.min(Math.max(1,parseInt($('rounds').value)||13),len);
+  $('rounds').value=total;
+  deck=mode==='cards'?[]:shuffle(SYL[mode].slice());
+  cards=players.map(function(){return 0});cur=0;round=0;
+  show('game');newRound();
+});
+function stop(){clearTimeout(timer);state='ready';try{if(lock){lock.release();lock=null}}catch(e){}}
+$('quit').addEventListener('click',function(){stop();show('setup')});
+$('again').addEventListener('click',function(){stop();show('setup')});
+renderP();
+})();
+</script>
+</body>
+</html>
